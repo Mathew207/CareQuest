@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Path Variable Hardening & Global Primitives
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isSignedIn() { return request.auth != null; }
+    function isEmailVerified() { return request.auth.token.email_verified == true; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Role-based helpers
+    function getUserRole(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+    function hasRole(role) {
+      return isSignedIn() && getUserRole(request.auth.uid) == role;
+    }
+
+    // --- Entity Validations ---
+
+    function isValidUser(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.role in ['patient', 'doctor', 'nurse', 'vendor'];
+    }
+
+    function isValidHealthRecord(data) {
+      return data.patientId is string && isValidId(data.patientId) &&
+             data.doctorId is string && isValidId(data.doctorId) &&
+             data.encryptedData is string && data.encryptedData.size() <= 50000 &&
+             data.isClearedForTravel is bool &&
+             data.medicalMilestone is int && data.medicalMilestone >= 0 && data.medicalMilestone <= 3;
+    }
+
+    function isValidVital(data) {
+      return data.nurseId is string && isValidId(data.nurseId) &&
+             data.bloodPressure is string && data.bloodPressure.size() <= 20 &&
+             data.pulse is int && data.pulse > 0 && data.pulse < 300 &&
+             data.temperature is string && data.temperature.size() <= 10 &&
+             data.oxygenLevel is int && data.oxygenLevel >= 0 && data.oxygenLevel <= 100 &&
+             data.timestamp is timestamp;
+    }
+
+    // --- Collections ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (hasRole('doctor') || hasRole('nurse'));
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidUser(incoming());
+      allow update: if isSignedIn() && request.auth.uid == userId && 
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name']) &&
+                       isValidUser(incoming());
+    }
+
+    match /healthRecords/{patientId} {
+      allow get: if isSignedIn() && (request.auth.uid == patientId || hasRole('doctor') || hasRole('nurse'));
+      allow list: if hasRole('doctor') || hasRole('nurse');
+      
+      allow create: if hasRole('doctor') && isValidHealthRecord(incoming()) && incoming().patientId == patientId;
+      
+      allow update: if hasRole('doctor') && 
+                       isValidHealthRecord(incoming()) &&
+                       incoming().patientId == existing().patientId &&
+                       incoming().doctorId == existing().doctorId;
+    }
+
+    match /healthRecords/{patientId}/vitals/{vitalId} {
+      allow read: if isSignedIn() && (request.auth.uid == patientId || hasRole('doctor') || hasRole('nurse'));
+      
+      allow create: if hasRole('nurse') && 
+                       isValidId(vitalId) &&
+                       isValidVital(incoming()) &&
+                       incoming().nurseId == request.auth.uid &&
+                       incoming().timestamp == request.time;
+    }
+
+    match /travelActivities/{activityId} {
+      allow read: if true;
+      allow write: if hasRole('vendor') && isValidId(activityId);
+    }
+  }
+}

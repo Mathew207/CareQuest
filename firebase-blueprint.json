@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Public profile information for users.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["patient", "doctor", "nurse", "vendor"] }
+      },
+      "required": ["name", "email", "role"]
+    },
+    "HealthRecord": {
+      "title": "Health Record",
+      "description": "Sensitive healthcare ledger and travel clearance status.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "encryptedData": { "type": "string" },
+        "isClearedForTravel": { "type": "boolean" },
+        "medicalMilestone": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "doctorId", "encryptedData", "isClearedForTravel", "medicalMilestone"]
+    },
+    "Vital": {
+      "title": "Vital Sign Log",
+      "description": "Daily post-op recovery vitals recorded by shadow nurses.",
+      "type": "object",
+      "properties": {
+        "nurseId": { "type": "string" },
+        "bloodPressure": { "type": "string" },
+        "pulse": { "type": "integer" },
+        "temperature": { "type": "string" },
+        "oxygenLevel": { "type": "integer" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nurseId", "bloodPressure", "pulse", "temperature", "oxygenLevel", "timestamp"]
+    },
+    "TravelActivity": {
+      "title": "Travel Activity",
+      "description": "Unlockable travel and wellness activities in Kerala.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "requiredMilestone": { "type": "integer" },
+        "category": { "type": "string" },
+        "priceRange": { "type": "string" },
+        "imageUrl": { "type": "string", "format": "uri" }
+      },
+      "required": ["name", "description", "requiredMilestone", "category", "imageUrl"]
+    },
+    "Itinerary": {
+      "title": "Patient Itinerary",
+      "description": "Selected travel activities for the patient's recovery journey.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "activityIds": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "activityIds"]
+    },
+    "ConsultationFeedback": {
+      "title": "Consultation Feedback",
+      "description": "Patient feedback after a video consultation.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "comment": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "doctorId", "rating", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data stored by UID."
+    },
+    "/healthRecords/{patientId}": {
+      "schema": "HealthRecord",
+      "description": "Medical travel ledger for a patient."
+    },
+    "/healthRecords/{patientId}/vitals/{vitalId}": {
+      "schema": "Vital",
+      "description": "Vitals history sub-collection."
+    },
+    "/travelActivities/{activityId}": {
+      "schema": "TravelActivity",
+      "description": "List of available travel experiences."
+    },
+    "/itineraries/{patientId}": {
+      "schema": "Itinerary",
+      "description": "Selected activities for a specific patient."
+    },
+    "/consultationFeedback/{feedbackId}": {
+      "schema": "ConsultationFeedback",
+      "description": "Feedback records for video consultations."
+    }
+  }
+}
